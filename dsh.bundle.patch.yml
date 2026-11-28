@@ -1,0 +1,38 @@
+# 上下文压缩：自动触发 + 手动 /compact + 面板
+#
+# 从 dsh-coding-next-preset 拆出来的独立 bundle：插件列表里能看到、能单独开关。
+# 已写进 profile 的 dsh.profile.bundles（dsh-compact-panel）。
+#
+# 四行的分工：
+#   auto-compact     —— 轮末判定占用，真正空闲时替用户敲一次官方 /compact；goal 继续时
+#                       会抢在下一轮之前占住空闲相位。阈值**按对话预设分开**：面板上拖滑条
+#                       写的是当前预设的值，存在 profile 目录的 compact-panel.prefs.json
+#                       （边车文件，改完立即生效、不重启插件）；下面 config 里的 threshold
+#                       只是「没单独设过的预设」用的默认值（设置面板也能改）。
+#   compact-backend  —— 官方压缩后端。挂 profile 层是因为 preset 的 isolate group
+#                       只剩 tool-result-pruner 这一个孩子；宿主平面又主动 disabled 了
+#                       同名行（dsh-web-app 的 cordis.patch.yml），所以这里补上。
+#                       显式写 auto/thresholdRatio：0.8 是轮内的安全兜底（上下文溢出恢复、
+#                       模型切换），与本插件「轮末空闲才压」的阈值分工不同，不能跟着上游
+#                       默认值漂。
+#   compact-command  —— 官方 /compact 命令，同上。
+#   compact-control  —— 面板的 Host 半边：压缩计次投影 + 三条 /api/coding-next/compact/* 路由。
+- insert:
+    - id: auto-compact
+      name: 'dsh-compact-panel/auto-compact.js'
+      config:
+        threshold: 0.35
+    - id: compact-backend
+      name: '@deepseek-ai/dsh-compaction-basic'
+      config:
+        auto: true
+        thresholdRatio: 0.8
+    - id: compact-command
+      name: '@deepseek-ai/dsh-command-compact'
+    # 裸包名这一行是**必须**的：dsh-client-modules 只把 loader 行名等于包名
+    # （exactPackageSpecifier）的条目当成浏览器半边的来源；子路径行（…/auto-compact.js、
+    # …/compact-control.js）一律不算。两行都写子路径时 client.js 永远进不了
+    # __DSH_BOOT__，面板会静默退回 coding-next preset 里的旧副本。
+    # 所以这里用裸包名（"." 导出就是 compact-control.js），且全包只能有一行裸名。
+    - id: compact-control
+      name: 'dsh-compact-panel'

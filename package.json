@@ -1,0 +1,55 @@
+{
+  "name": "dsh-compact-panel",
+  "version": "0.5.0",
+  "description": "上下文压缩：轮末判定占用、真正空闲时自动压缩（goal 继续时抢在下一轮之前），并给对话页加上阈值滑条、「立即压缩」与累计压缩次数；阈值按对话预设分别保存、随上次调整生效（边车文件，不重启插件）；后端复用官方 dsh-compaction-basic 与 /compact；bili 接管时自动让位，只认它的 compress 工具。",
+  "type": "module",
+  "license": "MIT",
+  "author": "monta-6969",
+  "homepage": "https://github.com/monta-6969/dsh-compact-panel",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/monta-6969/dsh-compact-panel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/monta-6969/dsh-compact-panel/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "context-compaction",
+    "token-usage"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+  },
+  "exports": {
+    ".": "./compact-control.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./dsh.bundle.patch.yml",
+    "./auto-compact.js": "./auto-compact.js",
+    "./compact-control.js": "./compact-control.js",
+    "./prefs.js": "./prefs.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "compact-control.js",
+    "auto-compact.js",
+    "prefs.js",
+    "client.js",
+    "dsh.bundle.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh.bundle.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}
