@@ -1,6 +1,6 @@
 {
   "name": "dsh-compact-panel",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "上下文压缩：轮末判定占用、真正空闲时自动压缩（goal 继续时抢在下一轮之前），并给对话页加上阈值滑条、「立即压缩」与累计压缩次数；阈值按对话预设分别保存、随上次调整生效（边车文件，不重启插件）；后端复用官方 dsh-compaction-basic 与 /compact；bili 接管时自动让位，只认它的 compress 工具。",
   "type": "module",
   "license": "MIT",
