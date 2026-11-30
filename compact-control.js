@@ -33,7 +33,7 @@ export const name = 'compact-control'
 
 /** 需要的服务：web 服务器（挂路由）、agent 表、命令执行器、工具表（探 bili 的 compress）、
  * 设置、token-meter（占用读数）、session 投影（压缩计次）。 */
-export const inject = ['agents', 'commands', 'webServer', 'tools', 'settings', 'tokenMeter', 'sessionProjections']
+export const inject = ['agents', 'commands', 'webServer', 'tools', 'settings', 'tokenMeter', 'sessionProjections', 'connection']
 
 /** 自动压缩那一行的 entry id（settings 的 ns 就是入口 id）。 */
 const SELF = 'auto-compact'
@@ -227,6 +227,25 @@ function isTrusted(request) {
   return true
 }
 
+/**
+ * 宿主准入：`connection.requestRejection(req)` 是 DSH 自己的 Host/Origin 校验加上
+ * 浏览器登录态校验，官方 open-in-app 的每条路由都先问它一次。返回 `undefined`
+ * 表示放行，返回数字就是该回的状态码。旧版宿主上这个服务可能不存在，那就退回
+ * 下面的 `isTrusted`，不让插件变成装不上。
+ *
+ * @param {unknown} connection
+ * @param {import('node:http').IncomingMessage} request
+ * @returns {number | undefined}
+ */
+function hostRejection(connection, request) {
+  if (!connection || typeof connection.requestRejection !== 'function') return undefined
+  try {
+    return connection.requestRejection(request)
+  } catch {
+    return 403
+  }
+}
+
 function writeJson(response, status, body) {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
@@ -317,12 +336,13 @@ export function apply(ctx) {
     }
   }
 
-  ctx.inject(['webServer', 'agents', 'commands', 'tools', 'settings', 'tokenMeter'], (scoped) => {
+  ctx.inject(['webServer', 'agents', 'commands', 'tools', 'settings', 'tokenMeter', 'connection'], (scoped) => {
     const webServer = scoped.webServer
     const agents = scoped.agents
     const commands = scoped.commands
     const tools = scoped.tools
     const settings = scoped.settings
+    const connection = scoped.connection
     if (webServer === undefined || agents === undefined || commands === undefined) return
 
     const agentOf = (sessionId) => {
@@ -497,6 +517,10 @@ export function apply(ctx) {
         kind: 'exact',
         path: `${ROUTES}/compact/${path}`,
         handler: async (request, response) => {
+          if (hostRejection(connection, request) !== undefined) {
+            writeJson(response, 403, { ok: false, message: 'forbidden' })
+            return
+          }
           if (!isTrusted(request)) {
             writeJson(response, 403, { ok: false, message: 'forbidden' })
             return
