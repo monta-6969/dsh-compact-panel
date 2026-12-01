@@ -40,6 +40,40 @@ const SELF = 'auto-compact'
 /** 设置里没有值时与 auto-compact.js 保持一致的默认阈值。 */
 const DEFAULT_THRESHOLD = 0.35
 
+/**
+ * 阈值的可接受区间，**必须**和 client.js 那句 `min: 1` / `max: 99` 对齐。
+ *
+ * 前端滑条只可能给出 1%–99%（step 1），后端以前卡的是 `(0.01, 1]`：
+ * 既挡掉了滑条自己的最左一格（1%），又放过了滑条永远给不出的 (0.99, 1]。
+ * 两端各说各的，结果是「能选，但一保存就失败」——而报错里的 0.01 恰好
+ * 又在它自己声明的范围里，看着毫无破绽。
+ */
+const MIN_THRESHOLD = 0.01
+const MAX_THRESHOLD = 0.99
+
+/**
+ * 保存阈值时的校验，**单独导出**是为了能被直接测到。
+ *
+ * 报告里那条 bug 之所以躲过去，是因为它藏在路由处理器里、而当时这个包一条测试
+ * 都没有——于是「滑条说 1%、后端说不行」这种两端不一致根本没机会被发现。
+ * 现在把它拿出来：测试可以直接喂滑条的每一个取值，而不是只能靠读源码断言。
+ *
+ * @param {unknown} value - 比例，不是百分数
+ * @returns {{ ok: true, threshold: number } | { ok: false, message: string }}
+ */
+export function checkThreshold(value) {
+  // 下限**必须**和 client.js 那句 `min: 1` 一致：滑条是 min=1 / max=99 / step=1，
+  // 也就是它只会给出 1%–99%，而这里以前写的是 `value <= 0.01` 就拒——
+  // 正好把滑条最左边那一格（1% = 0.01）挡在门外：前端让你选，后端说
+  // 「阈值必须是 0.01–1 之间的数字」，而 0.01 明明就在这句话的范围里。
+  // 报告里的实测就是 1% 被拒、2% 正常。
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < MIN_THRESHOLD || value > MAX_THRESHOLD) {
+    return { ok: false, message: `阈值必须是 ${MIN_THRESHOLD}–${MAX_THRESHOLD} 之间的数字。` }
+  }
+  // 取整到百分位：滑条的 step 就是 1%，多出来的小数位只可能是浮点误差。
+  return { ok: true, threshold: Math.round(value * 100) / 100 }
+}
+
 /** 路由前缀，与 index.js 的提示词页共用。 */
 const ROUTES = '/api/coding-next'
 /** 最大请求体。 */
@@ -451,10 +485,9 @@ export function apply(ctx) {
           }
         }
         const value = body?.threshold
-        if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0.01 || value > 1) {
-          return { ok: false, message: '阈值必须是 0.01–1 之间的数字。' }
-        }
-        const rounded = Math.round(value * 100) / 100
+        const checked = checkThreshold(value)
+        if (checked.ok !== true) return checked
+        const rounded = checked.threshold
         try {
           saveThreshold(ctx, presetId, rounded)
         } catch (error) {
